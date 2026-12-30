@@ -28,9 +28,8 @@ lint:
 test:
 	go test ./...
 
-# The CDK rejects a stack without resources. Add synth-dev here when dev has one.
 .PHONY: synth
-synth: synth-prod
+synth: synth-dev synth-prod
 
 # Each environment has its own output directory, so both can run at once.
 .PHONY: synth-dev synth-prod

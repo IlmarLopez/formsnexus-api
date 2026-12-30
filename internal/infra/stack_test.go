@@ -19,13 +19,12 @@ func newTestStack(t *testing.T, env Environment) awscdk.Stack {
 
 func TestNewStack(t *testing.T) {
 	tests := []struct {
-		env     Environment
-		name    string
-		region  string
-		budgets float64
+		env    Environment
+		name   string
+		region string
 	}{
-		{Dev, "formsnexus-dev", "us-west-2", 0},
-		{Prod, "formsnexus-prod", "us-east-1", 1},
+		{Dev, "formsnexus-dev", "us-west-2"},
+		{Prod, "formsnexus-prod", "us-east-1"},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.env), func(t *testing.T) {
@@ -36,8 +35,6 @@ func TestNewStack(t *testing.T) {
 			if got := *stack.Region(); got != tt.region {
 				t.Errorf("region = %q, want %q", got, tt.region)
 			}
-			template := assertions.Template_FromStack(stack, nil)
-			template.ResourceCountIs(jsii.String("AWS::Budgets::Budget"), jsii.Number(tt.budgets))
 		})
 	}
 }
@@ -49,25 +46,37 @@ func TestNewStackInvalidConfig(t *testing.T) {
 }
 
 func TestBudget(t *testing.T) {
-	template := assertions.Template_FromStack(newTestStack(t, Prod), nil)
-	template.HasResourceProperties(jsii.String("AWS::Budgets::Budget"), map[string]any{
-		"Budget": map[string]any{
-			"BudgetName":  "formsnexus-budget-prod",
-			"BudgetType":  "COST",
-			"TimeUnit":    "MONTHLY",
-			"BudgetLimit": map[string]any{"Amount": 5, "Unit": "USD"},
-		},
-		"NotificationsWithSubscribers": []any{map[string]any{
-			"Notification": map[string]any{
-				"NotificationType":   "ACTUAL",
-				"ComparisonOperator": "GREATER_THAN",
-				"Threshold":          100,
-				"ThresholdType":      "PERCENTAGE",
-			},
-			"Subscribers": []any{map[string]any{
-				"SubscriptionType": "EMAIL",
-				"Address":          "ana@example.com",
-			}},
-		}},
-	})
+	tests := []struct {
+		env  Environment
+		name string
+	}{
+		{Dev, "formsnexus-budget-dev"},
+		{Prod, "formsnexus-budget-prod"},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.env), func(t *testing.T) {
+			template := assertions.Template_FromStack(newTestStack(t, tt.env), nil)
+			template.ResourceCountIs(jsii.String("AWS::Budgets::Budget"), jsii.Number(1))
+			template.HasResourceProperties(jsii.String("AWS::Budgets::Budget"), map[string]any{
+				"Budget": map[string]any{
+					"BudgetName":  tt.name,
+					"BudgetType":  "COST",
+					"TimeUnit":    "MONTHLY",
+					"BudgetLimit": map[string]any{"Amount": 5, "Unit": "USD"},
+				},
+				"NotificationsWithSubscribers": []any{map[string]any{
+					"Notification": map[string]any{
+						"NotificationType":   "ACTUAL",
+						"ComparisonOperator": "GREATER_THAN",
+						"Threshold":          100,
+						"ThresholdType":      "PERCENTAGE",
+					},
+					"Subscribers": []any{map[string]any{
+						"SubscriptionType": "EMAIL",
+						"Address":          "ana@example.com",
+					}},
+				}},
+			})
+		})
+	}
 }

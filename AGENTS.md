@@ -46,14 +46,16 @@ No usar sin preguntar antes: VPC, NAT Gateway, RDS, ECS, WAF, Cognito, ni nada c
 | | `dev` | `prod` |
 |---|---|---|
 | Rama | `dev` | `main` |
+| Cuenta de AWS | `formsnexus-dev` | `formsnexus-prod` |
 | Región | `us-west-2` | `us-east-1` |
 | API | `api-dev.formsnexus.com` | `api.formsnexus.com` |
 | SES | modo de prueba | acceso de producción |
 
 - Todo recurso con nombre propio termina en su ambiente: `formsnexus-api-dev`, `formsnexus-api-prod`. Los que no tienen nombre llevan la etiqueta `environment`.
-- Excepciones: la identidad de SES y el dominio de la API se llaman como su dominio. La conexión OIDC con GitHub y el presupuesto son uno por cuenta; el presupuesto vive en `prod`.
+- Excepciones: la identidad de SES y el dominio de la API se llaman como su dominio.
+- Cada ambiente vive en su propia cuenta de AWS, con su conexión OIDC con GitHub, sus roles y su presupuesto. La cuenta principal de la organización solo lleva facturación y accesos: ahí no se despliega nada.
+- Las personas entran con IAM Identity Center y los perfiles `formsnexus-dev` y `formsnexus-prod`. Sin usuarios de IAM ni llaves permanentes.
 - Las ramas de trabajo salen de `dev` y vuelven a `dev` con un PR. Otro PR lleva `dev` a `main`, con merge normal, sin squash.
-- Cada ambiente tiene su propio rol de AWS. El de `dev` no puede tocar `prod`.
 
 ## Flujo
 
@@ -240,7 +242,7 @@ formsnexus-api/
 - GitHub Actions despliega en cada merge: `dev` en `us-west-2` y `main` en `us-east-1`. El `cdk diff` se muestra en el PR, y el merge es la confirmación. El primer despliegue de cada ambiente se hace a mano.
 - Los despliegues oficiales los hace solo quien mantiene el proyecto. Verificar la cuenta con `aws sts get-caller-identity` antes de cualquier comando que la toque.
 - Antes de agregar una dependencia, explicar por qué no basta la librería estándar o el SDK.
-- El stack incluye un presupuesto de AWS con alerta por correo a los 5 USD al mes.
+- El stack de cada ambiente incluye un presupuesto de AWS con alerta por correo a los 5 USD al mes.
 
 ## Open source
 

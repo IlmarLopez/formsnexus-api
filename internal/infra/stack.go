@@ -25,10 +25,6 @@ func NewStack(scope constructs.Construct, cfg Config) (awscdk.Stack, error) {
 		Tags:        &map[string]*string{"environment": jsii.String(string(cfg.Environment))},
 	})
 
-	// A budget covers the whole account, so a second one would only repeat the
-	// alert.
-	if cfg.Environment == Prod {
-		addBudget(stack, cfg)
-	}
+	addBudget(stack, cfg)
 	return stack, nil
 }

@@ -25,7 +25,7 @@ make -j4 check
 ```
 
 `make check` verifies the format, runs the linters and the tests, and
-synthesizes the CloudFormation template. It does not need an AWS account. The
+synthesizes the CloudFormation templates. It does not need an AWS account. The
 first run is slow because it compiles the CDK.
 
 ## Configuration
@@ -34,13 +34,14 @@ Settings are environment variables. `make` reads them from `.env`.
 
 | Variable | Description |
 |---|---|
-| `FORMSNEXUS_ALERT_EMAIL` | Receives an alert when the AWS account costs more than 5 USD in a month |
+| `FORMSNEXUS_ALERT_EMAIL` | Receives an alert when an environment's AWS account costs more than 5 USD in a month |
 
 ## Environments
 
 | | `dev` | `prod` |
 |---|---|---|
 | Branch | `dev` | `main` |
+| AWS account | its own | its own |
 | Region | `us-west-2` | `us-east-1` |
 
 Named resources end with their environment, such as `formsnexus-api-dev`.
