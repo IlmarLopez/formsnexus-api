@@ -37,8 +37,23 @@ Si una función no ayuda a uno de estos objetivos, no se construye todavía.
 - Correo: Amazon SES.
 - Infraestructura: AWS CDK en Go. Nada se crea a mano en la consola, salvo lo que CDK no permita; eso se documenta en el README.
 - CI/CD: GitHub Actions con OIDC. Sin llaves de AWS guardadas en GitHub.
+- Herramientas: golangci-lint y mockery, con la versión fija en el repo.
 
 No usar sin preguntar antes: VPC, NAT Gateway, RDS, ECS, WAF, Cognito, ni nada con costo fijo mensual.
+
+## Ambientes
+
+| | `dev` | `prod` |
+|---|---|---|
+| Rama | `dev` | `main` |
+| Región | `us-west-2` | `us-east-1` |
+| API | `api-dev.formsnexus.com` | `api.formsnexus.com` |
+| SES | modo de prueba | acceso de producción |
+
+- Todo recurso con nombre propio termina en su ambiente: `formsnexus-api-dev`, `formsnexus-api-prod`. Los que no tienen nombre llevan la etiqueta `environment`.
+- Excepciones: la identidad de SES y el dominio de la API se llaman como su dominio. La conexión OIDC con GitHub y el presupuesto son uno por cuenta; el presupuesto vive en `prod`.
+- Las ramas de trabajo salen de `dev` y vuelven a `dev` con un PR. Otro PR lleva `dev` a `main`, con merge normal, sin squash.
+- Cada ambiente tiene su propio rol de AWS. El de `dev` no puede tocar `prod`.
 
 ## Flujo
 
@@ -85,7 +100,7 @@ El body contiene solo lo que escribió el visitante. Destinatario, asunto, domin
 
 La respuesta de éxito depende de la cabecera `Accept`:
 
-- Incluye `text/html` (envío nativo del navegador): `303 See Other` con `Location` a la URL de regreso del formulario, o a una página de gracias propia.
+- Incluye `text/html` (envío nativo del navegador): `303 See Other` con `Location` a la URL de regreso del formulario, que es obligatoria al crearlo.
 - Cualquier otro caso (`fetch`): `201 Created` con `Location` al mensaje creado y body vacío. El cliente revisa `response.ok`.
 
 ```http
@@ -116,7 +131,7 @@ Content-Type: application/problem+json
 | Código | Cuándo |
 |---|---|
 | `400` | JSON o formulario mal formado |
-| `403` | `Origin` no permitido |
+| `403` | `Origin` no permitido, o `null` |
 | `404` | El formulario no existe o está inactivo |
 | `405` | Método no soportado, con cabecera `Allow` |
 | `413` | Más de 32 KB |
@@ -137,13 +152,14 @@ Content-Type: application/problem+json
 
 | Entidad | PK | SK | Notas |
 |---|---|---|---|
-| Formulario | `FORM#<form_id>` | `META` | destinatario, asunto, URL de regreso, dominios permitidos, plan, activo |
+| Formulario | `FORM#<form_id>` | `META` | destinatario, asunto, URL de regreso, dominios permitidos, límite mensual (250 por defecto), activo |
 | Mensaje | `FORM#<form_id>` | `SUB#<ulid>` | campos, estado de entrega (recibido, enviado, entregado, rebotado), TTL de 30 días |
 | Uso mensual | `FORM#<form_id>` | `USAGE#<yyyy-mm>` | contador atómico |
 
 ## Reglas de seguridad
 
 - El `form_id` se ve en el HTML de cualquiera; no es un secreto. La protección real es: dominios permitidos (cabecera `Origin`), cuota mensual por formulario, throttling en API Gateway y honeypot. `Origin` se puede falsificar fuera del navegador, por eso las cuotas son obligatorias.
+- Una petición sin `Origin` se acepta: no viene de un navegador, y quien la manda podría falsificarlo igual.
 - El destinatario sale siempre de la base de datos, nunca de la petición. Si no, seríamos un relay de spam.
 - La URL de regreso sale de la base de datos, nunca de la petición. Así no hay redirecciones abiertas.
 - Escapar todo el contenido en el correo HTML. Quitar saltos de línea en asunto y Reply-To.
@@ -156,7 +172,7 @@ Content-Type: application/problem+json
 
 **Fase actual: 1, uso propio.** Las funciones de cada fase, y cuándo termina, están en `PRODUCT.md`. Leerlo antes de planear. Es un archivo local, fuera de git: si no existe, preguntar a quien mantiene el proyecto.
 
-Trabajar solo en la fase actual. No adelantar trabajo de las siguientes. En la fase 1 no hay registro, login, panel ni IA.
+Trabajar solo en la fase actual. No adelantar trabajo de las siguientes. En la fase 1 no hay registro, login, panel ni IA. Los dominios permitidos son de la fase 1; Turnstile, de la 2.
 
 ## Estilo de Go
 
@@ -183,11 +199,10 @@ Effective Go es de 2009 y ya no se actualiza. En lo que no cubre (módulos, gen�
 
 Seguir la guía oficial de Go para servidores: https://go.dev/doc/modules/layout. Los programas van en `cmd/` y todo lo demás en `internal/`. No usar `golang-standards/project-layout`: no es un estándar oficial y es demasiado para este proyecto.
 
-Punto de partida, que se confirma o ajusta en el plan:
-
 ```
 formsnexus-api/
   go.mod
+  Makefile        revisiones y CDK
   openapi.yaml
   cdk.json
   cmd/
@@ -205,9 +220,10 @@ formsnexus-api/
     infra/        stacks de CDK
 ```
 
-- Cada `main.go` solo lee la configuración, conecta las piezas y arranca. La lógica vive en `internal/`.
+- Cada `main.go` solo lee la configuración, conecta las piezas y arranca. La lógica vive en `internal/`. Excepción: los subcomandos de `formsctl`, que nadie más usa, van en archivos propios junto a su `main.go`.
 - Los paquetes se nombran por lo que ofrecen, no por su tipo. Nada de `models`, `services`, `controllers`, `utils`, `pkg` ni `src`.
-- `form` y `submission` no importan AWS ni HTTP. Los demás paquetes dependen de ellos, nunca al revés.
+- `form` y `submission` no importan AWS ni HTTP. Los demás paquetes dependen de ellos, nunca al revés. `depguard` lo vigila.
+- `httpapi`, `dynamo` y `email` no se importan entre sí; se conectan en `cmd/`. `infra` importa `dynamo` solo por los nombres de las llaves de la tabla.
 - Las interfaces se definen en el paquete que las usa, no en el que las implementa.
 - Las pruebas van junto al código, en `_test.go`.
 - Los archivos se nombran por su contenido, en minúsculas. Un archivo por tema, no uno por tipo ni por función.
@@ -218,8 +234,10 @@ formsnexus-api/
 - Código, commits e identificadores en inglés. Conversación en español.
 - Lógica de negocio separada de los handlers de Lambda y de los clientes de AWS, detrás de interfaces pequeñas. Sin más capas que esas.
 - Pruebas unitarias tipo tabla para validación, cuotas, códigos de estado, formato de errores y armado del correo.
-- Antes de dar algo por terminado: `gofmt -l .` sin resultados, `go vet ./...`, `go test ./...` y `cdk synth`.
-- Nunca ejecutar `cdk deploy` ni `cdk destroy` sin confirmación. Mostrar antes el `cdk diff`.
+- Mocks generados con mockery y la plantilla `matryer`, que solo usa la librería estándar. Van en `mocks_test.go`, junto a la prueba, y solo para interfaces propias.
+- Antes de dar algo por terminado: `make -j4 check`, que ejecuta `gofmt -l .`, `go vet ./...`, golangci-lint, `go test ./...` y `cdk synth`.
+- Nunca ejecutar `cdk deploy` ni `cdk destroy` a mano sin confirmación. Mostrar antes el `cdk diff`.
+- GitHub Actions despliega en cada merge: `dev` en `us-west-2` y `main` en `us-east-1`. El `cdk diff` se muestra en el PR, y el merge es la confirmación. El primer despliegue de cada ambiente se hace a mano.
 - Los despliegues oficiales los hace solo quien mantiene el proyecto. Verificar la cuenta con `aws sts get-caller-identity` antes de cualquier comando que la toque.
 - Antes de agregar una dependencia, explicar por qué no basta la librería estándar o el SDK.
 - El stack incluye un presupuesto de AWS con alerta por correo a los 5 USD al mes.
@@ -228,7 +246,8 @@ formsnexus-api/
 
 - Todo el código: Apache-2.0. Ejemplos y snippets para clientes: MIT.
 - Las contribuciones entran con la misma licencia. No se pide CLA.
-- No agregar dependencias GPL ni AGPL. Revisar la licencia de cada dependencia nueva.
+- No agregar dependencias GPL ni AGPL. Revisar la licencia de cada dependencia nueva. La regla cubre lo que entra en `go.mod`; una herramienta que solo revisa el código, como golangci-lint (GPL-3.0), se usa como programa aparte.
+- Dependencias aceptadas además del SDK, CDK y `aws-lambda-go`: `oklog/ulid` (Apache-2.0), porque la librería estándar no trae ULID.
 - El nombre y el logo de FormsNexus no están incluidos en la licencia.
 - Nada de IDs de cuenta, correos personales ni secretos en el repo.
 - Cualquiera debe poder desplegarlo en su propia cuenta de AWS siguiendo solo el README. Dominio, remitente y correos de alerta son configuración, nunca valores fijos.
