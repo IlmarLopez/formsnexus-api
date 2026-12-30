@@ -1,0 +1,73 @@
+package infra
+
+import (
+	"testing"
+
+	"github.com/aws/aws-cdk-go/awscdk/v2"
+	"github.com/aws/aws-cdk-go/awscdk/v2/assertions"
+	"github.com/aws/jsii-runtime-go"
+)
+
+func newTestStack(t *testing.T, env Environment) awscdk.Stack {
+	t.Helper()
+	stack, err := NewStack(awscdk.NewApp(nil), Config{Environment: env, AlertEmail: "ana@example.com"})
+	if err != nil {
+		t.Fatalf("NewStack: %v", err)
+	}
+	return stack
+}
+
+func TestNewStack(t *testing.T) {
+	tests := []struct {
+		env     Environment
+		name    string
+		region  string
+		budgets float64
+	}{
+		{Dev, "formsnexus-dev", "us-west-2", 0},
+		{Prod, "formsnexus-prod", "us-east-1", 1},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.env), func(t *testing.T) {
+			stack := newTestStack(t, tt.env)
+			if got := *stack.StackName(); got != tt.name {
+				t.Errorf("stack name = %q, want %q", got, tt.name)
+			}
+			if got := *stack.Region(); got != tt.region {
+				t.Errorf("region = %q, want %q", got, tt.region)
+			}
+			template := assertions.Template_FromStack(stack, nil)
+			template.ResourceCountIs(jsii.String("AWS::Budgets::Budget"), jsii.Number(tt.budgets))
+		})
+	}
+}
+
+func TestNewStackInvalidConfig(t *testing.T) {
+	if _, err := NewStack(awscdk.NewApp(nil), Config{}); err == nil {
+		t.Error("NewStack with an empty Config succeeded, want an error")
+	}
+}
+
+func TestBudget(t *testing.T) {
+	template := assertions.Template_FromStack(newTestStack(t, Prod), nil)
+	template.HasResourceProperties(jsii.String("AWS::Budgets::Budget"), map[string]any{
+		"Budget": map[string]any{
+			"BudgetName":  "formsnexus-budget-prod",
+			"BudgetType":  "COST",
+			"TimeUnit":    "MONTHLY",
+			"BudgetLimit": map[string]any{"Amount": 5, "Unit": "USD"},
+		},
+		"NotificationsWithSubscribers": []any{map[string]any{
+			"Notification": map[string]any{
+				"NotificationType":   "ACTUAL",
+				"ComparisonOperator": "GREATER_THAN",
+				"Threshold":          100,
+				"ThresholdType":      "PERCENTAGE",
+			},
+			"Subscribers": []any{map[string]any{
+				"SubscriptionType": "EMAIL",
+				"Address":          "ana@example.com",
+			}},
+		}},
+	})
+}

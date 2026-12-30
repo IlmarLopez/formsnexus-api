@@ -1,3 +1,12 @@
+# Private notes
 PRODUCT.md
 PROMPTS.md
 PLAN.md
+
+# Local configuration
+.env
+
+# Generated
+cdk.out/
+
+.DS_Store

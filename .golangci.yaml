@@ -1,0 +1,33 @@
+version: "2"
+
+linters:
+  # Added to the default set: errcheck, govet, ineffassign, staticcheck, unused.
+  enable:
+    - depguard
+    - errorlint
+    - revive
+  settings:
+    depguard:
+      rules:
+        # The business rules know nothing about AWS or HTTP.
+        domain:
+          files:
+            - "**/internal/form/*.go"
+            - "**/internal/submission/*.go"
+          deny:
+            - pkg: github.com/aws
+              desc: form and submission must not depend on AWS
+            - pkg: net/http
+              desc: form and submission must not depend on HTTP
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: indent-error-flow
+        - name: var-naming
+        - name: receiver-naming
+        - name: error-strings
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
