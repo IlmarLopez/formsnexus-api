@@ -179,6 +179,40 @@ Lo que más se suele romper:
 
 Effective Go es de 2009 y ya no se actualiza. En lo que no cubre (módulos, genéricos, `context`, errores con `%w`, `slog`), seguir Go Code Review Comments: https://go.dev/wiki/CodeReviewComments. Si los dos chocan, gana Effective Go.
 
+## Estructura de carpetas
+
+Seguir la guía oficial de Go para servidores: https://go.dev/doc/modules/layout. Los programas van en `cmd/` y todo lo demás en `internal/`. No usar `golang-standards/project-layout`: no es un estándar oficial y es demasiado para este proyecto.
+
+Punto de partida, que se confirma o ajusta en el plan:
+
+```
+formsnexus-api/
+  go.mod
+  openapi.yaml
+  cdk.json
+  cmd/
+    api/          Lambda que recibe los formularios
+    notify/       Lambda que manda los correos
+    delivery/     Lambda que recibe los eventos de SES
+    formsctl/     comando para administrar formularios
+    cdk/          app de CDK
+  internal/
+    form/         configuración de un formulario: dominios, cuota, destinatario
+    submission/   reglas de un mensaje
+    httpapi/      rutas, respuestas y errores HTTP
+    dynamo/       almacenamiento en DynamoDB
+    email/        armado y envío de correos
+    infra/        stacks de CDK
+```
+
+- Cada `main.go` solo lee la configuración, conecta las piezas y arranca. La lógica vive en `internal/`.
+- Los paquetes se nombran por lo que ofrecen, no por su tipo. Nada de `models`, `services`, `controllers`, `utils`, `pkg` ni `src`.
+- `form` y `submission` no importan AWS ni HTTP. Los demás paquetes dependen de ellos, nunca al revés.
+- Las interfaces se definen en el paquete que las usa, no en el que las implementa.
+- Las pruebas van junto al código, en `_test.go`.
+- Los archivos se nombran por su contenido, en minúsculas. Un archivo por tema, no uno por tipo ni por función.
+- Una carpeta se crea cuando tiene código que poner, no antes. Sin subcarpetas dentro de un paquete, salvo que haya una razón clara.
+
 ## Forma de trabajar
 
 - Código, commits e identificadores en inglés. Conversación en español.
