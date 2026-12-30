@@ -5,8 +5,8 @@ import (
 	"net/mail"
 )
 
-// Environment is a separate deployment of FormsNexus, with its own AWS account,
-// region and resources.
+// Environment is a separate deployment of FormsNexus, with its own region and
+// resources.
 type Environment string
 
 // The environments that can be deployed.

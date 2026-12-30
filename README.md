@@ -34,17 +34,25 @@ Settings are environment variables. `make` reads them from `.env`.
 
 | Variable | Description |
 |---|---|
-| `FORMSNEXUS_ALERT_EMAIL` | Receives an alert when an environment's AWS account costs more than 5 USD in a month |
+| `FORMSNEXUS_ALERT_EMAIL` | Receives an alert when an environment costs more than 5 USD in a month |
 
 ## Environments
 
 | | `dev` | `prod` |
 |---|---|---|
 | Branch | `dev` | `main` |
-| AWS account | its own | its own |
+| AWS account | can be shared with other apps | its own |
 | Region | `us-west-2` | `us-east-1` |
 
-Named resources end with their environment, such as `formsnexus-api-dev`.
+Named resources end with their environment, such as `formsnexus-api-dev`. Every
+resource that supports tags has the tags `app` and `environment`.
+
+The `dev` budget only counts resources with the tag `app: formsnexus`. After the
+first deployment, activate `app` as a
+[cost allocation tag](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html)
+in the Billing console. If the account belongs to an organization, do it from
+the management account. Until then, the `dev` budget sees no costs and sends no
+alerts.
 
 ## License
 

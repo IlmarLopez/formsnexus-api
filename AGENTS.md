@@ -46,15 +46,17 @@ No usar sin preguntar antes: VPC, NAT Gateway, RDS, ECS, WAF, Cognito, ni nada c
 | | `dev` | `prod` |
 |---|---|---|
 | Rama | `dev` | `main` |
-| Cuenta de AWS | `formsnexus-dev` | `formsnexus-prod` |
+| Cuenta de AWS | `apps-dev`, compartida con otras apps | `formsnexus-prod`, solo de FormsNexus |
 | Región | `us-west-2` | `us-east-1` |
 | API | `api-dev.formsnexus.com` | `api.formsnexus.com` |
 | SES | modo de prueba | acceso de producción |
 
-- Todo recurso con nombre propio termina en su ambiente: `formsnexus-api-dev`, `formsnexus-api-prod`. Los que no tienen nombre llevan la etiqueta `environment`.
+- Todo recurso con nombre propio termina en su ambiente: `formsnexus-api-dev`, `formsnexus-api-prod`. Todos los que lo permiten llevan las etiquetas `app` y `environment`.
 - Excepciones: la identidad de SES y el dominio de la API se llaman como su dominio.
-- Cada ambiente vive en su propia cuenta de AWS, con su conexión OIDC con GitHub, sus roles y su presupuesto. La cuenta principal de la organización solo lleva facturación y accesos: ahí no se despliega nada.
-- Las personas entran con IAM Identity Center y los perfiles `formsnexus-dev` y `formsnexus-prod`. Sin usuarios de IAM ni llaves permanentes.
+- Cada ambiente tiene sus propios roles y su presupuesto. El de `dev` cuenta solo lo que lleva la etiqueta `app: formsnexus`, que se activa a mano en Facturación.
+- La conexión OIDC con GitHub es una por cuenta. En `apps-dev` la comparten todas las apps, así que el stack de FormsNexus no puede ser su dueño.
+- La cuenta principal de la organización solo lleva facturación y accesos: ahí no se despliega nada.
+- Las personas entran con IAM Identity Center y los perfiles `apps-dev` y `formsnexus-prod`. Sin usuarios de IAM ni llaves permanentes.
 - Las ramas de trabajo salen de `dev` y vuelven a `dev` con un PR. Otro PR lleva `dev` a `main`, con merge normal, sin squash.
 
 ## Flujo

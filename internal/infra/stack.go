@@ -7,6 +7,10 @@ import (
 	"github.com/aws/jsii-runtime-go"
 )
 
+// appName is the value of the app tag, which tells apart the costs of the apps
+// that share an AWS account.
+const appName = "formsnexus"
+
 // NewStack adds to scope the stack that holds every resource of the environment
 // in cfg.
 func NewStack(scope constructs.Construct, cfg Config) (awscdk.Stack, error) {
@@ -22,7 +26,10 @@ func NewStack(scope constructs.Construct, cfg Config) (awscdk.Stack, error) {
 	stack := awscdk.NewStack(scope, jsii.String(name), &awscdk.StackProps{
 		Env:         env,
 		Description: jsii.String("FormsNexus API, " + string(cfg.Environment) + " environment"),
-		Tags:        &map[string]*string{"environment": jsii.String(string(cfg.Environment))},
+		Tags: &map[string]*string{
+			"app":         jsii.String(appName),
+			"environment": jsii.String(string(cfg.Environment)),
+		},
 	})
 
 	addBudget(stack, cfg)

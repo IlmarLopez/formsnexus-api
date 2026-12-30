@@ -35,6 +35,12 @@ func TestNewStack(t *testing.T) {
 			if got := *stack.Region(); got != tt.region {
 				t.Errorf("region = %q, want %q", got, tt.region)
 			}
+			tags := *stack.Tags().TagValues()
+			for key, want := range map[string]string{"app": "formsnexus", "environment": string(tt.env)} {
+				if got := tags[key]; got == nil || *got != want {
+					t.Errorf("tag %s = %v, want %q", key, got, want)
+				}
+			}
 		})
 	}
 }
@@ -47,11 +53,13 @@ func TestNewStackInvalidConfig(t *testing.T) {
 
 func TestBudget(t *testing.T) {
 	tests := []struct {
-		env  Environment
-		name string
+		env     Environment
+		name    string
+		filters any
 	}{
-		{Dev, "formsnexus-budget-dev"},
-		{Prod, "formsnexus-budget-prod"},
+		// The dev account is shared, so only our own costs count.
+		{Dev, "formsnexus-budget-dev", map[string]any{"TagKeyValue": []any{"user:app$formsnexus"}}},
+		{Prod, "formsnexus-budget-prod", assertions.Match_Absent()},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.env), func(t *testing.T) {
@@ -63,6 +71,7 @@ func TestBudget(t *testing.T) {
 					"BudgetType":  "COST",
 					"TimeUnit":    "MONTHLY",
 					"BudgetLimit": map[string]any{"Amount": 5, "Unit": "USD"},
+					"CostFilters": tt.filters,
 				},
 				"NotificationsWithSubscribers": []any{map[string]any{
 					"Notification": map[string]any{
