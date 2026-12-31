@@ -1,0 +1,12 @@
+# The matryer template only needs the standard library.
+template: matryer
+log-level: warn
+dir: "{{.InterfaceDir}}"
+filename: mocks_test.go
+pkgname: "{{.SrcPackageName}}"
+structname: "{{.InterfaceName}}Mock"
+
+packages:
+  github.com/IlmarLopez/formsnexus-api/internal/httpapi:
+    interfaces:
+      Store:
