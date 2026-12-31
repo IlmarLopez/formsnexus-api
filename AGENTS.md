@@ -99,8 +99,10 @@ Acepta `application/json`, `application/x-www-form-urlencoded` y `multipart/form
 
 El body contiene solo lo que escribió el visitante. Destinatario, asunto, dominios y URL de regreso son configuración del formulario, no de la petición. Dos campos tienen significado especial:
 
-- `email`: si viene, debe ser válido y se usa como Reply-To.
+- `email`: si viene, debe ser válido y se usa como Reply-To. Vacío cuenta como si no viniera, porque los navegadores mandan también los campos opcionales sin llenar.
 - `botcheck`: honeypot. Si viene lleno, responder igual que en un éxito y descartar.
+
+Un mensaje sin ningún valor escrito responde `422`. Si el texto trae bytes que no son UTF-8, se reemplazan en lugar de rechazar el mensaje.
 
 La respuesta de éxito depende de la cabecera `Accept`:
 
