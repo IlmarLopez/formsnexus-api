@@ -1,0 +1,266 @@
+openapi: 3.1.0
+info:
+  title: FormsNexus API
+  version: 1.0.0
+  summary: A form backend for static sites.
+  description: |
+    Every error follows RFC 9457, with the members `type` and `detail`. If the
+    request accepts `text/html`, the error is a simple page with the same status
+    code.
+
+    API Gateway generates some errors before the request reaches the API, for
+    example when there are too many requests per second. Those do not follow this
+    format and do not have CORS headers.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: https://api.formsnexus.com
+security: []
+tags:
+  - name: Submissions
+    description: The messages that visitors send through a form.
+
+paths:
+  /v1/forms/{form_id}/submissions:
+    parameters:
+      - name: form_id
+        in: path
+        required: true
+        description: The ID of the form. It is not a secret.
+        schema:
+          type: string
+        example: 01JG8Z5T3QK7M9V2X4B6C8D0EF
+    post:
+      operationId: createSubmission
+      tags: [Submissions]
+      summary: Send a message
+      description: |
+        The body has only what the visitor wrote, up to 32 KB and 50 fields. The
+        recipient, the subject and the return URL are settings of the form.
+
+        Two fields have a special meaning:
+
+        - `email` is optional. If it has a value, it must be a valid address, and
+          the owner of the form can reply to it.
+        - `botcheck` is a trap for bots. Hide it from visitors and leave it
+          empty. A message that fills it is discarded, but the response is the
+          same as for the others.
+
+        The browser must send an `Origin` that the form allows.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Fields"
+            example:
+              name: Ana
+              email: ana@example.com
+              text: Hola
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/Fields"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Fields"
+      responses:
+        "201":
+          description: The message was received. The body is empty.
+          headers:
+            Location:
+              description: The address of the message.
+              schema:
+                type: string
+              example: /v1/forms/01JG8Z5T3QK7M9V2X4B6C8D0EF/submissions/01JGA2W8N4R6T0Y2V5X7Z9B1CD
+        "303":
+          description: |
+            The message was received and the request accepts `text/html`, as when
+            a form is sent without JavaScript.
+          headers:
+            Location:
+              description: The return URL of the form.
+              schema:
+                type: string
+              example: https://example.com/gracias
+        "400":
+          description: The body is malformed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/malformed-body
+                detail: The body does not match its Content-Type, or it is not a JSON object.
+        "403":
+          description: The form does not allow the `Origin`, or it is `null`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/origin-not-allowed
+                detail: This form does not accept messages from this site.
+        "404":
+          $ref: "#/components/responses/FormNotFound"
+        "405":
+          description: |
+            The method is not supported. This is the response to any method other
+            than POST and OPTIONS.
+          headers:
+            Allow:
+              description: The supported methods.
+              schema:
+                type: string
+              example: OPTIONS, POST
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/method-not-allowed
+                detail: This address only accepts messages sent with POST.
+        "413":
+          description: The body exceeds 32 KB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/body-too-large
+                detail: The message must not exceed 32 KB.
+        "415":
+          description: The `Content-Type` is missing or not supported.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/unsupported-media-type
+                detail: The Content-Type must be application/json, application/x-www-form-urlencoded or multipart/form-data.
+        "422":
+          description: |
+            A field is invalid, there are more than 50, none has a value, or one
+            is a file.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/invalid-fields
+                detail: One or more fields are invalid.
+                errors:
+                  - field: email
+                    detail: Must be a valid email address.
+        "429":
+          description: The form reached its monthly limit of messages.
+          headers:
+            Retry-After:
+              description: The seconds until the limit starts again.
+              schema:
+                type: integer
+              example: 86400
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://formsnexus.com/problems/quota-exceeded
+                detail: The form reached its monthly limit of messages.
+        "500":
+          $ref: "#/components/responses/InternalError"
+    options:
+      operationId: preflightSubmission
+      tags: [Submissions]
+      summary: Check if a site can send messages
+      description: Browsers send this request on their own, as part of CORS.
+      responses:
+        "204":
+          description: The site can send messages.
+        "403":
+          description: The form does not allow the `Origin`, or it is `null`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/FormNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  responses:
+    FormNotFound:
+      description: |
+        The form does not exist or is inactive. Any address outside this contract
+        also responds 404, with the type
+        `https://formsnexus.com/problems/not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://formsnexus.com/problems/form-not-found
+            detail: The form does not exist or is inactive.
+    InternalError:
+      description: The message was not received because of an error in the service.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://formsnexus.com/problems/internal-error
+            detail: The message was not received. Try again later.
+  schemas:
+    Fields:
+      type: object
+      description: The fields of the form, with any name.
+      properties:
+        email:
+          type: string
+          description: The address of the visitor.
+        botcheck:
+          type: string
+          description: A trap for bots. It must be empty.
+      additionalProperties:
+        oneOf:
+          - $ref: "#/components/schemas/Scalar"
+          - type: array
+            items:
+              $ref: "#/components/schemas/Scalar"
+    Scalar:
+      type: [string, number, boolean, "null"]
+    Problem:
+      type: object
+      required: [type, detail]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Identifies the kind of error. It is also the address of its documentation.
+          enum:
+            - https://formsnexus.com/problems/malformed-body
+            - https://formsnexus.com/problems/origin-not-allowed
+            - https://formsnexus.com/problems/not-found
+            - https://formsnexus.com/problems/form-not-found
+            - https://formsnexus.com/problems/method-not-allowed
+            - https://formsnexus.com/problems/body-too-large
+            - https://formsnexus.com/problems/unsupported-media-type
+            - https://formsnexus.com/problems/invalid-fields
+            - https://formsnexus.com/problems/quota-exceeded
+            - https://formsnexus.com/problems/internal-error
+        detail:
+          type: string
+          description: What happened, for people.
+        errors:
+          type: array
+          description: The problems of the fields. Only for `invalid-fields`.
+          items:
+            type: object
+            required: [detail]
+            properties:
+              field:
+                type: string
+                description: The name of the field. It is missing if the problem is about the whole message.
+              detail:
+                type: string

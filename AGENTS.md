@@ -142,7 +142,7 @@ Content-Type: application/problem+json
 | `405` | Método no soportado, con cabecera `Allow` |
 | `413` | Más de 32 KB |
 | `415` | `Content-Type` no soportado |
-| `422` | Campos inválidos o más de 50 campos |
+| `422` | Campos inválidos, archivos o más de 50 campos |
 | `429` | Cuota agotada, con `Retry-After` |
 | `500` | Error interno, sin detalles técnicos |
 
@@ -241,7 +241,7 @@ formsnexus-api/
 - Lógica de negocio separada de los handlers de Lambda y de los clientes de AWS, detrás de interfaces pequeñas. Sin más capas que esas.
 - Pruebas unitarias tipo tabla para validación, cuotas, códigos de estado, formato de errores y armado del correo.
 - Mocks generados con mockery y la plantilla `matryer`, que solo usa la librería estándar. Van en `mocks_test.go`, junto a la prueba, y solo para interfaces propias.
-- Antes de dar algo por terminado: `make -j4 check`, que ejecuta `gofmt -l .`, `go vet ./...`, golangci-lint, `go test ./...` y `cdk synth`.
+- Antes de dar algo por terminado: `make -j4 check`, que genera los mocks y ejecuta `gofmt -l .`, `go vet ./...`, golangci-lint, `go test ./...` y `cdk synth`.
 - Nunca ejecutar `cdk deploy` ni `cdk destroy` a mano sin confirmación. Mostrar antes el `cdk diff`.
 - GitHub Actions despliega en cada merge: `dev` en `us-west-2` y `main` en `us-east-1`. El `cdk diff` se muestra en el PR, y el merge es la confirmación. El primer despliegue de cada ambiente se hace a mano.
 - Los despliegues oficiales los hace solo quien mantiene el proyecto. Verificar la cuenta con `aws sts get-caller-identity` antes de cualquier comando que la toque.

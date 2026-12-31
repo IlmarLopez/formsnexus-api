@@ -37,3 +37,5 @@ jobs:
           install-only: true
       - run: go mod tidy -diff
       - run: make -j4 check
+      - name: Check that the generated mocks are up to date
+        run: git diff --exit-code

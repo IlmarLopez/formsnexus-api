@@ -24,9 +24,14 @@ cp .env.example .env
 make -j4 check
 ```
 
-`make check` verifies the format, runs the linters and the tests, and
-synthesizes the CloudFormation templates. It does not need an AWS account. The
-first run is slow because it compiles the CDK.
+`make check` generates the mocks, verifies the format, runs the linters and the
+tests, and synthesizes the CloudFormation templates. It does not need an AWS
+account. The first run is slow because it compiles the CDK.
+
+## API
+
+[`openapi.yaml`](openapi.yaml) is the contract. Any change in the API updates it
+in the same commit.
 
 ## Configuration
 
